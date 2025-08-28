@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+
+<head>
+    <title>Parcial Montenegro</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-1.12.4.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+</head>
+
+<body>
+    <script>
+        const url = 'https://jsonplaceholder.typicode.com/photos?_limit=5'
+
+        let dataBackend = []
+        var body = document.querySelector('body')
+
+        window.onload = function () {
+            document.getElementById('title').focus()
+            $('#popUp').hide()
+            readObjects()
+        }
+
+        function readObjects() {
+            get(url)
+                .then(function (response) {
+                    dataBackend = response
+                    let table = document.getElementsByTagName('tbody')[0]
+                    table.innerHTML = ''
+                    dataBackend.forEach(function (p) {
+                        if (p) {
+                            console.log('debug titulo (no existe en API):', p.titulo)
+
+                            let newRow = table.insertRow()
+                            newRow.setAttribute('id', String(p.id))
+                            let cell0 = newRow.insertCell(0)
+                            let cell1 = newRow.insertCell(1)
+                            let cell2 = newRow.insertCell(2)
+                            let cell3 = newRow.insertCell(3)
+                            let cell4 = newRow.insertCell(4)
+                            let cell5 = newRow.insertCell(5)
+                            let cell6 = newRow.insertCell(6)
+
+                            cell0.innerHTML = p.id
+                            cell1.innerHTML = p.albumId
+                            cell2.innerHTML = p.title
+                            cell3.innerHTML = `<a href="${p.url}" target="_blank">${p.url}</a>`
+                            cell4.innerHTML = `<img src="${p.thumbnailUrl}" alt="thumb" class="thumb">`
+
+                            var objStr = JSON.stringify({
+                                id: String(p.id),
+                                albumId: String(p.albumId),
+                                title: p.title,
+                                url: p.url,
+                                thumbnailUrl: p.thumbnailUrl
+                            })
+
+                            cell5.innerHTML = `<button class="btn" onclick='viewObject(${objStr})'>VIEW</button>`
+                            cell6.innerHTML = `<button class="btn btn-danger" onclick='deleteObject(${objStr})'>DELETE</button>`
+                        }
+                    })
+                })
+                .catch(function (reason) {
+                    console.error(Error(reason))
+                })
+        }
+
+        function createObject() {
+            if (document.getElementById('albumId').value !== '') {
+                add().then(function (response) {
+                    var created = JSON.parse(response)
+                    var adapted = {
+                        id: String(created.id || '101'),
+                        albumId: String(created.albumId),
+                        title: created.title,
+                        url: created.url,
+                        thumbnailUrl: created.thumbnailUrl
+                    }
+                    insertTr(adapted, true)
+                }).catch(function (reason) {
+                    console.error(reason)
+                })
+            }
+        }
+
+        function deleteObject(object) {
+            console.log('eliminar (nombre inexistente):', object.nombre)
+
+            remove(object.id).then(function () {
+                var rows = document.querySelectorAll('tr')
+                rows.forEach(function (row) {
+                    if (row.getAttribute('id') === String(object.id)) {
+                        row.remove()
+                        clearInputs()
+                    }
+                })
+            }).catch(function (reason) {
+                console.error(reason)
+            })
+        }
+
+        function viewObject(photo) {
+            document.getElementsByName('id2')[0].value = photo.id
+            document.getElementsByName('albumId2')[0].value = photo.albumId
+            document.getElementsByName('title2')[0].value = photo.title
+            document.getElementsByName('url2')[0].value = photo.url
+            document.getElementsByName('thumbnail2')[0].value = photo.thumbnailUrl
+            $('#popUp').dialog({
+                closeText: 'X',
+                width: 560
+            }).css('font-size', '20px')
+        }
+
+        function updateObject() {
+            if (
+                document.getElementsByName('albumId2')[0].value.trim() !== '' &&
+                document.getElementsByName('title2')[0].value.trim() !== '' &&
+                document.getElementsByName('url2')[0].value.trim() !== '' &&
+                document.getElementsByName('thumbnail2')[0].value.trim() !== ''
+            ) {
+                update().then(function () {
+                    var rows = document.querySelectorAll('tr')
+                    var idVal = document.getElementsByName('id2')[0].value
+                    var albumVal = document.getElementsByName('albumId2')[0].value
+                    var titleVal = document.getElementsByName('title2')[0].value
+                    var urlVal = document.getElementsByName('url2')[0].value
+                    var thumbVal = document.getElementsByName('thumbnail2')[0].value
+
+                    rows.forEach(function (row) {
+                        if (row.getAttribute('id') === String(idVal)) {
+                            row.childNodes[1].innerHTML = albumVal
+                            row.childNodes[2].innerHTML = titleVal
+                            row.childNodes[3].innerHTML = `<a href="${urlVal}" target="_blank">${urlVal}</a>`
+                            row.childNodes[4].innerHTML = `<img src="${thumbVal}" alt="thumb" class="thumb">`
+
+                            var objStr = JSON.stringify({
+                                id: String(idVal),
+                                albumId: String(albumVal),
+                                title: titleVal,
+                                url: urlVal,
+                                thumbnailUrl: thumbVal
+                            })
+                            row.childNodes[5].innerHTML = `<button class="btn" onclick='viewObject(${objStr})'>VIEW</button>`
+                            row.childNodes[6].innerHTML = `<button class="btn btn-danger" onclick='deleteObject(${objStr})'>DELETE</button>`
+                        }
+                    })
+
+                    $('#popUp').dialog('close')
+                    clearInputs()
+                }).catch(function (reason) {
+                    console.error(reason)
+                })
+            }
+        }
+
+        function save() {
+            add().then(function () {
+                readObjects()
+            }, function (error) {
+                console.log(error)
+            })
+        }
+
+        function get(getUrl) {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('GET', getUrl)
+                request.responseType = 'json'
+                request.onload = function () {
+                    if (request.status >= 200 && request.status < 300) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error('Data couldnt be loaded. Error: ' + request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Network error'))
+                }
+                request.send()
+            })
+        }
+
+        function add() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('POST', 'https://jsonplaceholder.typicode.com/photos')
+                request.setRequestHeader('Content-Type', 'application/json')
+
+                var payload = JSON.stringify({
+                    albumId: document.getElementById('albumId').value,
+                    title: document.getElementById('title').value,
+                    url: document.getElementById('urlField').value,
+                    thumbnailUrl: document.getElementById('thumbnail').value
+                })
+
+                request.onload = function () {
+                    if (request.status >= 200 && request.status < 300) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error('Data couldnt be loaded. Error: ' + request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Network error'))
+                }
+                request.send(payload)
+            })
+        }
+
+        function remove(id) {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('DELETE', 'https://jsonplaceholder.typicode.com/photos/' + id)
+                request.onload = function () {
+                    if (request.status >= 200 && request.status < 300) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send()
+            })
+        }
+
+        function update() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                var id = document.getElementsByName('id2')[0].value
+                request.open('PUT', 'https://jsonplaceholder.typicode.com/photos/' + id)
+                request.setRequestHeader('Content-Type', 'application/json')
+
+                var payload = JSON.stringify({
+                    albumId: document.getElementsByName('albumId2')[0].value,
+                    title: document.getElementsByName('title2')[0].value,
+                    url: document.getElementsByName('url2')[0].value,
+                    thumbnailUrl: document.getElementsByName('thumbnail2')[0].value
+                })
+
+                request.onload = function () {
+                    if (request.status >= 200 && request.status < 300) {
+                        resolve(request.response)
+                    } else {
+                        reject(request.statusText)
+                    }
+                }
+                request.onerror = function () {
+                    reject(request.responseText)
+                }
+                request.send(payload)
+            })
+        }
+
+        function insertTr(object, canChange) {
+            var tbody = document.querySelector('tbody')
+            var row = tbody.insertRow()
+            row.setAttribute('id', String(object.id))
+
+            var cell0 = row.insertCell()
+            cell0.innerHTML = object.id
+
+            var cell1 = row.insertCell()
+            cell1.innerHTML = object.albumId
+
+            var cell2 = row.insertCell()
+            cell2.innerHTML = object.title
+
+            var cell3 = row.insertCell()
+            cell3.innerHTML = `<a href="${object.url}" target="_blank">${object.url}</a>`
+
+            var cell4 = row.insertCell()
+            cell4.innerHTML = `<img src="${object.thumbnailUrl}" alt="thumb" class="thumb">`
+
+            var objStr = JSON.stringify({
+                id: String(object.id),
+                albumId: String(object.albumId),
+                title: object.title,
+                url: object.url,
+                thumbnailUrl: object.thumbnailUrl
+            })
+
+            if (canChange) {
+                var cell5 = row.insertCell()
+                cell5.innerHTML = `<button class="btn" onclick='viewObject(${objStr})'>VIEW</button>`
+                var cell6 = row.insertCell()
+                cell6.innerHTML = `<button class="btn btn-danger" onclick='deleteObject(${objStr})'>DELETE</button>`
+            }
+            clearInputs()
+        }
+
+        function clearInputs() {
+            document.getElementById('albumId').value = ''
+            document.getElementById('title').value = ''
+            document.getElementById('urlField').value = ''
+            document.getElementById('thumbnail').value = ''
+        }
+    </script>
+
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th class="left">ID</th>
+                <th class="left">Album</th>
+                <th class="left">Título</th>
+                <th class="left">URL</th>
+                <th class="left">Thumbnail</th>
+                <th colspan="2"></th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+            <tr>
+                <td></td>
+                <td><input id="albumId" placeholder="Album ID" class="right"></td>
+                <td><input id="title" placeholder="Título"></td>
+                <td><input id="urlField" placeholder="URL de la foto"></td>
+                <td><input id="thumbnail" placeholder="URL del thumbnail"></td>
+                <td colspan="1" class="center">
+                    <button class="btn" onclick="createObject()">ADD</button>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div id="popUp" class="popup">
+        <table>
+            <tr>
+                <td><label for="id2" class="bold">ID</label></td>
+                <td><input name="id2" class="right" readonly /></td>
+            </tr>
+            <tr>
+                <td><label for="albumId2" class="bold">Album</label></td>
+                <td><input name="albumId2" class="right" /></td>
+            </tr>
+            <tr>
+                <td><label for="title2" class="bold">Titulo</label></td>
+                <td><input name="title2" class="right" /></td>
+            </tr>
+            <tr>
+                <td><label for="url2" class="bold">URL</label></td>
+                <td><input name="url2" class="right" /></td>
+            </tr>
+            <tr>
+                <td><label for="thumbnail2" class="bold">Thumbnail</label></td>
+                <td><input name="thumbnail2" class="right" /></td>
+            </tr>
+            <tr>
+                <td colspan="2" class="center">
+                    <button class="btn" onclick="updateObject()">UPDATE</button>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+
+</html>
